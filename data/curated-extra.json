@@ -10422,7 +10422,10 @@
       ]
     },
     "Polly Pocket",
-    "Bratz",
+    {
+      "term": "Bratz",
+      "commonWord": true
+    },
     {
       "term": "Monster High",
       "commonWord": true,
@@ -13594,7 +13597,8 @@
       "media": [
         "image",
         "video"
-      ]
+      ],
+      "commonWord": true
     },
     {
       "term": "Toyota",
@@ -13611,7 +13615,8 @@
       "media": [
         "image",
         "video"
-      ]
+      ],
+      "commonWord": true
     },
     {
       "term": "Bugatti",
@@ -13887,7 +13892,8 @@
       "media": [
         "image",
         "video"
-      ]
+      ],
+      "commonWord": true
     },
     {
       "term": "Dr Pepper",
@@ -15796,7 +15802,8 @@
       "media": [
         "image",
         "video"
-      ]
+      ],
+      "commonWord": true
     },
     {
       "term": "Michelin",
