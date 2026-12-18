@@ -56,6 +56,12 @@ export interface CensorOptions {
   extraTerms?: Array<string | BlocklistEntry>;
   media?: MediaKind;
   allowlist?: string[];
+  /** Shipped catalog matches must look like a name (default true; false = old rules). */
+  strictCatalog?: boolean;
+  /** Also match disguised spellings: look-alike letters, leetspeak, glued or spaced-out names (default true). */
+  variants?: boolean;
+  /** Flag a capitalised word one typo from a listed name as `review` (default true). */
+  typos?: boolean;
 }
 
 export interface Censor {

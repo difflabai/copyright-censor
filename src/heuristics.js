@@ -293,3 +293,58 @@ export function framingAllowsMatch(tokens, index, length, kind = 'work') {
   }
   return looksLikeTitledMention(tokens, index, length, kind) || hasNearbyCue(tokens, index, 8, length);
 }
+
+// Cues that name the thing outright ("the song X", "X album"), as opposed to
+// words that show up in every music prompt or lyrics box ("verse", "style").
+const STRONG_CUES = new Set(['album', 'artist', 'band', 'brand', 'by', 'cast', 'character', 'franchise', 'logo', 'ost', 'rapper', 'singer', 'song', 'soundtrack', 'theme', 'trademark', 'type']);
+
+/**
+ * @param {import('./tokenize.js').Token[]} tokens
+ * @param {number} index
+ * @param {number} length
+ */
+function hasAdjacentStrongCue(tokens, index, length) {
+  for (const i of [index - 2, index - 1, index + length, index + length + 1]) {
+    if (i >= 0 && i < tokens.length && STRONG_CUES.has(tokens[i].norm)) return true;
+  }
+  return false;
+}
+
+/**
+ * Extra evidence a match from the large scraped catalog needs before it fires.
+ * The catalog holds hundreds of thousands of titles that are also plain
+ * English ("golden hour", "motion blur", "Storm"), so a catalog-only hit must
+ * look like a name: written with capitals in a prompt that is not capitalised
+ * throughout, and not just the first word of a sentence; or sit right next to
+ * a word that names it ("the song ...", "... album").
+ * @param {import('./tokenize.js').Token[]} tokens
+ * @param {number} index
+ * @param {number} length
+ */
+export function catalogMatchLooksNamed(tokens, index, length, text = '') {
+  const slice = tokens.slice(index, index + length).filter((token) => /\p{L}/u.test(token.text));
+  if (slice.length === 0) return false;
+  // A capital that only starts a sentence or a line is not evidence of a name.
+  const startsSentence = (token) => {
+    const at = tokens.indexOf(token);
+    if (at <= 0) return true;
+    return /[\n.!?:;\])}"“]/u.test(text.slice(tokens[at - 1].end, token.start));
+  };
+  const capitalised = slice.filter((token) => looksProperName(token) && !startsSentence(token)).length;
+  if (length === 1) {
+    // One catalog word on its own ("Emma", "Storm", "with") is a name or a word
+    // far more often than a title; the hand-written list carries the single
+    // names that matter. Only "the song Halo" style framing lets one through.
+    return looksProperName(slice[0]) && hasAdjacentStrongCue(tokens, index, length);
+  }
+  if (hasAdjacentStrongCue(tokens, index, length) && capitalised > 0) return true;
+  if (capitalised < Math.ceil(slice.length / 2)) return false;
+  const words = tokens.filter((token) => /\p{L}/u.test(token.text));
+  // A prompt in Title Case throughout ("Soft Light Film Grain", a merge name,
+  // a lyric line) gives no capital evidence.
+  if (words.length >= 3) {
+    const capsShare = words.filter(looksProperName).length / words.length;
+    if (capsShare >= 0.7) return false;
+  }
+  return true;
+}

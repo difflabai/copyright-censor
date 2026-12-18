@@ -1,4 +1,4 @@
-import { framingAllowsMatch } from './heuristics.js';
+import { catalogMatchLooksNamed, framingAllowsMatch } from './heuristics.js';
 import { isWeakPhrase } from './weak-tokens.js';
 
 const WEAK_LEADERS = new Set(['the', 'a', 'an', 'my', 'your', 'our', 'their', 'his', 'her', 'its']);
@@ -343,8 +343,9 @@ function emitFrom(model, state, emit) {
  * @param {Array<{ start: number, end: number, text: string, norm: string }>} tokens
  * @param {Set<string>} allowSet
  * @param {Set<string>} [commonPhrases] overlay phrases marked commonWord
+ * @param {boolean} [strict] require name-like evidence for every match (see catalogMatchLooksNamed)
  */
-export function findCatalogSpans(model, text, tokens, allowSet, commonPhrases) {
+export function findCatalogSpans(model, text, tokens, allowSet, commonPhrases, strict = false) {
   const spans = [];
   if (!tokens.length || !model?.tokenToId) return spans;
 
@@ -368,6 +369,7 @@ export function findCatalogSpans(model, text, tokens, allowSet, commonPhrases) {
       isWeakLedShort(matchedNorms) ||
       Boolean(commonPhrases?.has(phrase));
     if (needs && !framingAllowsMatch(tokens, startIndex, length, meta.kind)) return;
+    if (strict && !catalogMatchLooksNamed(tokens, startIndex, length, text)) return;
     spans.push({
       start,
       end,

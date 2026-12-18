@@ -12,6 +12,13 @@ import { shippedCatalog } from './catalog.js';
 import { findAiCoverArtistSpans, findHeuristicSpans } from './heuristics.js';
 import { compileAllowSet, compileMatcher, mergeSpans } from './matcher.js';
 import { tokenize } from './tokenize.js';
+import {
+  compileTypoIndex,
+  compileVariantContext,
+  typoCorrectedStream,
+  variantSpanTrusted,
+  variantTokenStreams,
+} from './variants.js';
 import { VERDICTS, worstVerdict } from './verdicts.js';
 
 export { defaultBlocklist, mergeBlocklists, emptyBlocklist };
@@ -80,6 +87,41 @@ export function createCensor(options = {}) {
     entries.filter((entry) => entry.commonWord).map((entry) => entry.tokens.join(' ')),
   );
   const artistPhrases = entries.filter((entry) => entry.kind === 'artist').map((entry) => entry.tokens);
+  const variantContext = options.variants === false ? null : compileVariantContext(entries);
+  const variantCatalog = options.variantCatalog === true;
+  // Only for the shipped catalog: a caller's own catalog keeps the old rules.
+  const strictCatalog = options.strictCatalog ?? !options.catalog;
+  const typoIndex = options.typos === false || !variantContext ? null : compileTypoIndex(entries);
+
+  /**
+   * Disguised spellings: run the same matchers over folded / split / joined
+   * token streams of the same text (see variants.js).
+   * @param {string} raw
+   * @param {import('./tokenize.js').Token[]} tokens
+   */
+  function findVariantSpans(raw, tokens) {
+    const out = [];
+    const { base: folded, streams } = variantTokenStreams(raw, tokens, variantContext);
+    if (typoIndex) {
+      for (const base of [tokens, folded]) {
+        const corrected = base && typoCorrectedStream(base, typoIndex);
+        if (!corrected) continue;
+        for (const span of matcher.find(raw, corrected, allowSet)) {
+          if (!corrected.some((token) => token.typo && token.start >= span.start && token.end <= span.end)) continue;
+          // A typo is a guess, so it asks for a look rather than blocking.
+          out.push({ ...span, verdict: span.verdict === 'block' ? 'review' : span.verdict, reason: 'possible misspelling of a listed name' });
+        }
+      }
+    }
+    for (const stream of streams) {
+      const found = matcher.find(raw, stream, allowSet);
+      if (catalog && variantCatalog) found.push(...findCatalogSpans(catalog, raw, stream, allowSet, commonPhrases, strictCatalog));
+      for (const span of found) {
+        if (variantSpanTrusted(stream, span, variantContext)) out.push(span);
+      }
+    }
+    return out;
+  }
 
   /**
    * @param {unknown} text
@@ -94,11 +136,12 @@ export function createCensor(options = {}) {
     if (!raw.trim()) return emptyResult();
 
     const tokens = tokenize(raw);
-    const catalogSpans = catalog ? findCatalogSpans(catalog, raw, tokens, allowSet, commonPhrases) : [];
+    const catalogSpans = catalog ? findCatalogSpans(catalog, raw, tokens, allowSet, commonPhrases, strictCatalog) : [];
     const listSpans = matcher.find(raw, tokens, allowSet);
     const heuristicSpans = findHeuristicSpans(raw);
     const aiCoverSpans = findAiCoverArtistSpans(raw, tokens, artistPhrases);
-    const spans = mergeSpans([...catalogSpans, ...listSpans, ...heuristicSpans, ...aiCoverSpans]).map((span) => ({
+    const variantSpans = variantContext ? findVariantSpans(raw, tokens) : [];
+    const spans = mergeSpans([...catalogSpans, ...listSpans, ...heuristicSpans, ...aiCoverSpans, ...variantSpans]).map((span) => ({
       ...span,
       text: raw.slice(span.start, span.end),
     }));
@@ -157,6 +200,9 @@ function hasCustomData(options) {
       options.extraTerms ||
       options.allowlist ||
       options.catalog ||
+      options.strictCatalog === false ||
+      options.variants === false ||
+      options.typos === false ||
       (options.media && options.media !== 'all'),
   );
 }

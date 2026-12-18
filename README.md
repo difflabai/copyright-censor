@@ -102,6 +102,11 @@ Set `replaceBlocklist: true` / `replaceCatalog: true` to ignore the shipped extr
 | `extraTerms` | Extra `{ term, kind, verdict? }` rows. |
 | `media` | Drop overlay entries that do not apply. |
 | `allowlist` | Extra mood/era phrases that must never flag. |
+| `strictCatalog` | Default `true` for the shipped catalog: a catalog-only match must look like a name (capitals that don't just start a sentence, in a prompt that isn't Title Case throughout, or a word like "song"/"album" right beside it), and a single catalog word never fires alone. Set `false` for the old, looser behaviour. |
+| `variants` | Default `true`: also match disguised spellings (look-alike letters, invisible characters, leetspeak, `S t a r W a r s`, `GhibliStyleXL`, `mickeymouse`). |
+| `typos` | Default `true`: a capitalised word one typo from a listed name (`Pokemn`) is flagged as `review`, never `block`. |
+
+The hand-written list is `data/blocklist.json` plus `data/curated-extra.json`; both are identifiers only. Measure changes against the labelled library with `npm run measure` (see `test/fixtures/library/README.md`).
 
 ## Extras JSON
 
