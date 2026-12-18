@@ -1,8 +1,7 @@
 import defaultBlocklistJson from '../data/blocklist.json' with { type: 'json' };
+import curatedExtraJson from '../data/curated-extra.json' with { type: 'json' };
 import { tokenize } from './tokenize.js';
 import { isVerdict } from './verdicts.js';
-
-export const defaultBlocklist = defaultBlocklistJson;
 
 const KIND_DEFAULTS = {
   artist: {
@@ -200,6 +199,10 @@ export function flattenBlocklist(input) {
   }
   return compiled;
 }
+
+// Upstream edits blocklist.json often; the hand-written extras live in their own
+// file so the two never conflict. Both are identifiers only (no lyrics, no scraped lists).
+export const defaultBlocklist = mergeBlocklists(defaultBlocklistJson, curatedExtraJson);
 
 /**
  * @param {string[] | undefined} entryMedia
