@@ -1,21 +1,21 @@
 {
   "default": {
     "dev": {
-      "recall": 66.7,
-      "falsePositiveRate": 38.1
+      "recall": 85.5,
+      "falsePositiveRate": 5.1
     },
     "holdout": {
-      "recall": 61.7,
-      "falsePositiveRate": 35.6
+      "recall": 85.5,
+      "falsePositiveRate": 5
     }
   },
   "curated": {
     "dev": {
-      "recall": 29.1,
-      "falsePositiveRate": 1.8
+      "recall": 83,
+      "falsePositiveRate": 1.9
     },
     "holdout": {
-      "recall": 29.4,
+      "recall": 83.1,
       "falsePositiveRate": 1.4
     }
   }

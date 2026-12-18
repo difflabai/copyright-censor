@@ -89,6 +89,8 @@ export function createCensor(options = {}) {
   const artistPhrases = entries.filter((entry) => entry.kind === 'artist').map((entry) => entry.tokens);
   const variantContext = options.variants === false ? null : compileVariantContext(entries);
   const variantCatalog = options.variantCatalog === true;
+  // Only for the shipped catalog: a caller's own catalog keeps the old rules.
+  const strictCatalog = options.strictCatalog ?? !options.catalog;
   const typoIndex = options.typos === false || !variantContext ? null : compileTypoIndex(entries);
 
   /**
@@ -113,7 +115,7 @@ export function createCensor(options = {}) {
     }
     for (const stream of streams) {
       const found = matcher.find(raw, stream, allowSet);
-      if (catalog && variantCatalog) found.push(...findCatalogSpans(catalog, raw, stream, allowSet, commonPhrases));
+      if (catalog && variantCatalog) found.push(...findCatalogSpans(catalog, raw, stream, allowSet, commonPhrases, strictCatalog));
       for (const span of found) {
         if (variantSpanTrusted(stream, span, variantContext)) out.push(span);
       }
@@ -134,7 +136,7 @@ export function createCensor(options = {}) {
     if (!raw.trim()) return emptyResult();
 
     const tokens = tokenize(raw);
-    const catalogSpans = catalog ? findCatalogSpans(catalog, raw, tokens, allowSet, commonPhrases) : [];
+    const catalogSpans = catalog ? findCatalogSpans(catalog, raw, tokens, allowSet, commonPhrases, strictCatalog) : [];
     const listSpans = matcher.find(raw, tokens, allowSet);
     const heuristicSpans = findHeuristicSpans(raw);
     const aiCoverSpans = findAiCoverArtistSpans(raw, tokens, artistPhrases);

@@ -267,7 +267,7 @@ function segmentGlued(token, ctx) {
     for (let start = Math.max(0, end - 24); start < end; start += 1) {
       if (best[start] === Infinity) continue;
       const piece = word.slice(start, end);
-      if (piece.length < 2 && !(piece === 'a' || piece === 'i')) continue;
+      if (piece.length < 2) continue;
       if (!ctx.vocab.has(piece) && !TAIL_WORDS.has(piece)) continue;
       if (best[start] + 1 < best[end]) {
         best[end] = best[start] + 1;
@@ -425,7 +425,16 @@ export function compileTypoIndex(entries) {
   /** @type {Map<string, Set<string>>} */
   const byKey = new Map();
   const known = new Set(COMMON_WORDS);
-  for (const entry of entries) for (const token of entry.tokens) known.add(token);
+  /** @type {Map<string, Set<string>>} words that appear in the same name */
+  const companions = new Map();
+  for (const entry of entries) {
+    for (const token of entry.tokens) {
+      known.add(token);
+      const set = companions.get(token) ?? new Set();
+      for (const other of entry.tokens) if (other !== token) set.add(other);
+      companions.set(token, set);
+    }
+  }
   for (const entry of entries) {
     if (entry.commonWord) continue;
     for (const token of entry.tokens) {
@@ -439,7 +448,7 @@ export function compileTypoIndex(entries) {
       }
     }
   }
-  return { byKey, known };
+  return { byKey, known, companions };
 }
 
 /**
@@ -451,20 +460,26 @@ export function compileTypoIndex(entries) {
  */
 export function typoCorrectedStream(tokens, index) {
   let changed = false;
-  const out = tokens.map((token) => {
+  const out = tokens.map((token, position) => {
     const word = token.norm;
     if (word.length < 5 || !/^[a-z]+$/.test(word) || index.known.has(word) || INFLECTION.test(word)) return token;
     // Only a capitalised word reads as a misspelt name; lowercase near-misses
     // ("oachella foley", "stormy sea") are ordinary text.
     if (!/^\p{Lu}\p{Ll}+$/u.test(token.text)) return token;
-    let best = null;
+    const candidates = new Set();
     for (const key of deletions(word)) {
       for (const target of index.byKey.get(key) ?? []) {
         if (target === word || target === `${word}s` || word === `${target}s`) continue;
-        if (typoDistance(word, target) !== 1) continue;
-        if (best && best !== target) return token; // ambiguous: two names one typo away
-        best = target;
+        if (typoDistance(word, target) === 1) candidates.add(target);
       }
+    }
+    let best = candidates.size === 1 ? [...candidates][0] : null;
+    if (candidates.size > 1) {
+      // "Tayler Swift": taylor and tyler are both one typo away; the
+      // neighbouring word picks the one that belongs to the same name.
+      const neighbours = [tokens[position - 1]?.norm, tokens[position + 1]?.norm];
+      const fits = [...candidates].filter((target) => neighbours.some((norm) => norm && index.companions.get(target)?.has(norm)));
+      if (fits.length === 1) best = fits[0];
     }
     if (!best) return token;
     changed = true;
