@@ -127,3 +127,17 @@ describe('check()', () => {
     assert.equal(tokens[1].start, 4);
   });
 });
+
+describe('review fixes', () => {
+  it('fails closed on non-string input and unknown media', async () => {
+    const { checkPair } = await import('../src/index.js');
+    assert.throws(() => check({ prompt: 'Star Wars' }), TypeError);
+    assert.throws(() => checkPair('Star Wars'), TypeError);
+    assert.throws(() => createCensor({ media: 'Image' }), TypeError);
+    assert.equal(check(undefined).verdict, 'allow');
+  });
+
+  it('keeps catalog titles whose last word is on the allowlist', () => {
+    assert.equal(check('Jailhouse Rock').verdict, 'block');
+  });
+});

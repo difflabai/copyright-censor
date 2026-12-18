@@ -49,8 +49,14 @@ function emptyResult() {
  * @param {'music' | 'image' | 'video' | 'all'} [options.media]
  * @param {string[]} [options.allowlist]
  */
+const MEDIA_KINDS = new Set(['music', 'image', 'video', 'all']);
+
 export function createCensor(options = {}) {
   const media = options.media ?? 'all';
+  if (!MEDIA_KINDS.has(media)) {
+    // An unknown scope used to drop every media-scoped entry silently (fail open).
+    throw new TypeError(`copyright-censor: unknown media '${String(media)}' (expected music, image, video or all)`);
+  }
   const useCatalog = !options.replaceBlocklist && !options.replaceCatalog;
   const catalog = options.catalog ?? (useCatalog ? shippedCatalog : null);
   const base = options.replaceBlocklist ? emptyBlocklist() : defaultBlocklist;
@@ -80,7 +86,11 @@ export function createCensor(options = {}) {
    * @returns {CheckResult}
    */
   function check(text) {
-    const raw = text == null ? '' : String(text);
+    if (text != null && typeof text !== 'string') {
+      // String({prompt: 'Star Wars'}) is "[object Object]", which allowed anything (fail open).
+      throw new TypeError('copyright-censor: check() expects a string');
+    }
+    const raw = text ?? '';
     if (!raw.trim()) return emptyResult();
 
     const tokens = tokenize(raw);
@@ -88,7 +98,10 @@ export function createCensor(options = {}) {
     const listSpans = matcher.find(raw, tokens, allowSet);
     const heuristicSpans = findHeuristicSpans(raw);
     const aiCoverSpans = findAiCoverArtistSpans(raw, tokens, artistPhrases);
-    const spans = mergeSpans([...catalogSpans, ...listSpans, ...heuristicSpans, ...aiCoverSpans]);
+    const spans = mergeSpans([...catalogSpans, ...listSpans, ...heuristicSpans, ...aiCoverSpans]).map((span) => ({
+      ...span,
+      text: raw.slice(span.start, span.end),
+    }));
     const verdict = spans.reduce((current, span) => worstVerdict(current, span.verdict), VERDICTS.ALLOW);
     return {
       verdict,
@@ -102,6 +115,9 @@ export function createCensor(options = {}) {
    * @returns {PairResult}
    */
   function checkPair(pair = {}) {
+    if (pair === null || typeof pair !== 'object') {
+      throw new TypeError('copyright-censor: checkPair() expects { positive, negative }');
+    }
     const positive = check(pair.positive);
     const negative = check(pair.negative);
     return {

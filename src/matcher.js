@@ -143,14 +143,12 @@ export function mergeSpans(spans) {
       out.push({ ...span });
       continue;
     }
-    if (ranked[span.verdict] > ranked[last.verdict]) {
-      out[out.length - 1] = { ...span };
-    } else if (
-      ranked[span.verdict] === ranked[last.verdict] &&
-      span.end - span.start > last.end - last.start
-    ) {
-      out[out.length - 1] = { ...span };
-    }
+    // Overlap: keep the union of the characters so no flagged text loses its
+    // highlight; the merged span carries the worse verdict and its reason.
+    const worse = ranked[span.verdict] > ranked[last.verdict] ? span : last;
+    const start = Math.min(last.start, span.start);
+    const end = Math.max(last.end, span.end);
+    out[out.length - 1] = { ...worse, start, end, text: undefined };
   }
   return out;
 }
