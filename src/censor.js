@@ -200,6 +200,9 @@ function hasCustomData(options) {
       options.extraTerms ||
       options.allowlist ||
       options.catalog ||
+      options.strictCatalog === false ||
+      options.variants === false ||
+      options.typos === false ||
       (options.media && options.media !== 'all'),
   );
 }
