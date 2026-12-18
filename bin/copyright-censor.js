@@ -2,14 +2,22 @@
 import { readFileSync } from 'node:fs';
 import { stdin } from 'node:process';
 import { parseArgs } from 'node:util';
-import { check, checkPair, createCensor } from '../src/index.js';
 
 const EXIT = {
   allow: 0,
   review: 1,
   block: 2,
   usage: 64,
+  internal: 70, // EX_SOFTWARE: never reuse 1 (review) for a crash
 };
+
+process.on('uncaughtException', (error) => {
+  console.error(`copyright-censor: internal error: ${error?.message ?? error}`);
+  process.exit(EXIT.internal);
+});
+
+// Dynamic so a catalog-load failure (top-level await in src/catalog.js) hits the handler above.
+const { check, checkPair, createCensor } = await import('../src/index.js');
 
 const HELP = `copyright-censor — conservative prompt filter (not legal advice)
 
@@ -66,7 +74,9 @@ function formatHuman(result, label) {
   return lines.join('\n');
 }
 
-const { values, positionals } = parseArgs({
+let parsed;
+try {
+  parsed = parseArgs({
   allowPositionals: true,
   options: {
     json: { type: 'boolean', default: false },
@@ -77,7 +87,11 @@ const { values, positionals } = parseArgs({
     media: { type: 'string', default: 'all' },
     help: { type: 'boolean', short: 'h', default: false },
   },
-});
+  });
+} catch (error) {
+  failUsage(error.message);
+}
+const { values, positionals } = parsed;
 
 if (values.help) {
   console.log(HELP);
@@ -93,6 +107,9 @@ const options = {
   media,
   replaceBlocklist: values['replace-blocklist'],
 };
+if (values['replace-blocklist'] && !values.blocklist) {
+  failUsage('--replace-blocklist needs --blocklist (it would otherwise disable every check).');
+}
 if (values.blocklist) options.blocklist = loadBlocklist(values.blocklist);
 
 const pairMode = values.positive !== undefined || values.negative !== undefined;
