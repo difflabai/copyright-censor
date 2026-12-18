@@ -16,3 +16,5 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - name: Labelled library (false positives / false negatives must not regress)
+        run: npm run measure:check

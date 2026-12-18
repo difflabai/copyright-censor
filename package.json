@@ -31,7 +31,9 @@
     "test": "node --test --test-reporter=spec test/*.test.js",
     "demo": "npx --yes serve -l 4173 .",
     "build-catalog": "python3 scripts/fetch_identifiers.py && node scripts/compile-catalog.js",
-    "compile-catalog": "node scripts/compile-catalog.js"
+    "compile-catalog": "node scripts/compile-catalog.js",
+    "measure": "node scripts/measure-library.js",
+    "measure:check": "node scripts/measure-library.js --check"
   },
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || >=26.12.1"

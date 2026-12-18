@@ -359,9 +359,10 @@ export function findCatalogSpans(model, text, tokens, allowSet, commonPhrases) {
     const end = tokens[endIndex].end;
     const matchedNorms = tokens.slice(startIndex, endIndex + 1).map((token) => token.norm);
     const phrase = matchedNorms.join(' ');
-    if (allowSet?.has(phrase) || allowSet?.has(tokens[endIndex].norm)) return;
+    if (allowSet?.has(phrase)) return;
     const needs =
       meta.commonWord ||
+      Boolean(allowSet?.has(tokens[endIndex].norm)) ||
       length === 1 ||
       isWeakPhrase(matchedNorms) ||
       isWeakLedShort(matchedNorms) ||
